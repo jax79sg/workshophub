@@ -51,3 +51,4 @@ coverage/
 # Temp
 tmp/
 temp/
+.claude/settings.local.json
