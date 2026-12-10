@@ -61,6 +61,15 @@
   margin: 0;
 }
 
+.session-card__title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.session-card__title-link:hover {
+  text-decoration: underline;
+}
+
 .session-card__description {
   font-size: 0.88rem;
   color: var(--color-text-muted);
@@ -102,4 +111,77 @@
 .spots-left {
   color: #16a34a;
   font-weight: 500;
+}
+
+.session-card__registration {
+  margin-top: 0.25rem;
+}
+
+.registration-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.registration-form input {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.registration-form button {
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-radius: 6px;
+  background: #1d4ed8;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.registration-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.registration-success {
+  color: #16a34a;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.registration-waitlisted {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.registration-cancelled {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.registration-cancel-button {
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.registration-cancel-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.registration-error {
+  color: #991b1b;
+  font-size: 0.8rem;
 }
