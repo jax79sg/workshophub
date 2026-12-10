@@ -6,6 +6,11 @@ export type RegistrationResult =
   | { status: 'waitlisted'; registration: Registration; position: number }
   | { status: 'not_found' }
 
+export type CancelResult =
+  | { status: 'cancelled'; registration: Registration }
+  | { status: 'not_found' }
+  | { status: 'not_cancellable' }
+
 export async function registerForSession(
   sessionId: number,
   name: string,
@@ -39,4 +44,38 @@ export async function registerForSession(
   const session = await prisma.trainingSession.findUniqueOrThrow({ where: { id: sessionId } })
 
   return { status: 'created', registration, session }
+}
+
+export async function cancelRegistration(
+  sessionId: number,
+  registrationId: number
+): Promise<CancelResult> {
+  const affected = await prisma.$executeRaw`
+    UPDATE registrations
+    SET status = 'cancelled'
+    WHERE id = ${registrationId} AND trainingSessionId = ${sessionId} AND status = 'confirmed'
+  `
+
+  if (affected === 0) {
+    const registration = await prisma.registration.findUnique({ where: { id: registrationId } })
+    if (!registration || registration.trainingSessionId !== sessionId) {
+      return { status: 'not_found' }
+    }
+
+    return { status: 'not_cancellable' }
+  }
+
+  await prisma.$executeRaw`
+    UPDATE training_sessions
+    SET registered = registered - 1
+    WHERE id = ${sessionId} AND registered > 0
+  `
+
+  // Extension point for WH-5: promoteFromWaitlist(sessionId) would be called here.
+
+  const registration = await prisma.registration.findUniqueOrThrow({
+    where: { id: registrationId },
+  })
+
+  return { status: 'cancelled', registration }
 }

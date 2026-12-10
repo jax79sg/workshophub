@@ -100,3 +100,76 @@ describe('POST /api/training-sessions/:id/registrations', () => {
     expect(thirdWaitlisted.body.position).toBe(2)
   })
 })
+
+describe('DELETE /api/training-sessions/:id/registrations/:registrationId', () => {
+  it('returns 200 and decrements the registered count when cancelling a confirmed registration', async () => {
+    const session = await createSession(5)
+
+    const created = await request(app)
+      .post(`/api/training-sessions/${session.id}/registrations`)
+      .send({ name: 'Jane Doe', email: 'jane@example.com' })
+    const registrationId = created.body.registration.id
+
+    const response = await request(app).delete(
+      `/api/training-sessions/${session.id}/registrations/${registrationId}`
+    )
+
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({
+      status: 'cancelled',
+      registration: expect.objectContaining({ id: registrationId, status: 'cancelled' }),
+    })
+
+    const sessionAfter = await request(app).get(`/api/training-sessions/${session.id}`)
+    expect(sessionAfter.body.registered).toBe(session.registered)
+  })
+
+  it('returns 404 when the registration does not exist', async () => {
+    const session = await createSession(5)
+
+    const response = await request(app).delete(
+      `/api/training-sessions/${session.id}/registrations/999999`
+    )
+
+    expect(response.status).toBe(404)
+    expect(response.body.error).toBeDefined()
+  })
+
+  it('returns 409 when cancelling the same registration twice', async () => {
+    const session = await createSession(5)
+
+    const created = await request(app)
+      .post(`/api/training-sessions/${session.id}/registrations`)
+      .send({ name: 'Jane Doe', email: 'jane@example.com' })
+    const registrationId = created.body.registration.id
+
+    const first = await request(app).delete(
+      `/api/training-sessions/${session.id}/registrations/${registrationId}`
+    )
+    expect(first.status).toBe(200)
+
+    const second = await request(app).delete(
+      `/api/training-sessions/${session.id}/registrations/${registrationId}`
+    )
+
+    expect(second.status).toBe(409)
+    expect(second.body.error).toBeDefined()
+  })
+
+  it('returns 404 when the registration belongs to a different session', async () => {
+    const sessionA = await createSession(5)
+    const sessionB = await createSession(5)
+
+    const created = await request(app)
+      .post(`/api/training-sessions/${sessionA.id}/registrations`)
+      .send({ name: 'Jane Doe', email: 'jane@example.com' })
+    const registrationId = created.body.registration.id
+
+    const response = await request(app).delete(
+      `/api/training-sessions/${sessionB.id}/registrations/${registrationId}`
+    )
+
+    expect(response.status).toBe(404)
+    expect(response.body.error).toBeDefined()
+  })
+})

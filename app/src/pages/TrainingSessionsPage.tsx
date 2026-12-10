@@ -50,6 +50,14 @@ function TrainingSessionsPage() {
     )
   }
 
+  function handleCancelled(sessionId: number) {
+    setSessions((prev) =>
+      prev.map((session) =>
+        session.id === sessionId ? { ...session, registered: session.registered - 1 } : session
+      )
+    )
+  }
+
   return (
     <section className="sessions-page">
       <h2 className="sessions-heading">Available Training Sessions</h2>
@@ -58,7 +66,12 @@ function TrainingSessionsPage() {
       </p>
       <div className="sessions-grid">
         {sessions.map((session) => (
-          <TrainingSessionCard key={session.id} session={session} onRegistered={handleRegistered} />
+          <TrainingSessionCard
+            key={session.id}
+            session={session}
+            onRegistered={handleRegistered}
+            onCancelled={handleCancelled}
+          />
         ))}
       </div>
     </section>

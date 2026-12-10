@@ -6,6 +6,7 @@ import './TrainingSessionCard.css'
 interface Props {
   session: TrainingSession
   onRegistered: (sessionId: number) => void
+  onCancelled: (sessionId: number) => void
 }
 
 function formatDate(dateStr: string): string {
@@ -33,9 +34,10 @@ function deliveryModeLabel(mode: string): string {
   return labels[mode] ?? mode
 }
 
-type RegistrationState = 'idle' | 'submitting' | 'success' | 'waitlisted' | 'error'
+type RegistrationState =
+  'idle' | 'submitting' | 'success' | 'waitlisted' | 'error' | 'cancelling' | 'cancelled'
 
-function TrainingSessionCard({ session, onRegistered }: Props) {
+function TrainingSessionCard({ session, onRegistered, onCancelled }: Props) {
   const spotsLeft = session.capacity - session.registered
   const isFull = spotsLeft <= 0
 
@@ -44,6 +46,7 @@ function TrainingSessionCard({ session, onRegistered }: Props) {
   const [registrationState, setRegistrationState] = useState<RegistrationState>('idle')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [waitlistPosition, setWaitlistPosition] = useState<number | null>(null)
+  const [registrationId, setRegistrationId] = useState<number | null>(null)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -73,11 +76,48 @@ function TrainingSessionCard({ session, onRegistered }: Props) {
         return
       }
 
+      setRegistrationId(body.registration.id)
       setRegistrationState('success')
       onRegistered(session.id)
     } catch {
       setRegistrationState('error')
       setErrorMessage('Registration failed. Please try again.')
+    }
+  }
+
+  async function handleCancel() {
+    if (registrationId === null) {
+      return
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to cancel your registration for ${session.title}?`
+    )
+    if (!confirmed) {
+      return
+    }
+
+    setRegistrationState('cancelling')
+    setErrorMessage(null)
+
+    try {
+      const response = await fetch(
+        `${API_BASE}/api/training-sessions/${session.id}/registrations/${registrationId}`,
+        { method: 'DELETE' }
+      )
+      const body = await response.json()
+
+      if (!response.ok) {
+        setRegistrationState('success')
+        setErrorMessage(body.error ?? 'Cancellation failed.')
+        return
+      }
+
+      setRegistrationState('cancelled')
+      onCancelled(session.id)
+    } catch {
+      setRegistrationState('success')
+      setErrorMessage('Cancellation failed. Please try again.')
     }
   }
 
@@ -121,8 +161,21 @@ function TrainingSessionCard({ session, onRegistered }: Props) {
       </div>
 
       <div className="session-card__registration">
-        {registrationState === 'success' ? (
-          <p className="registration-success">You're registered! Check your email for details.</p>
+        {registrationState === 'cancelled' ? (
+          <p className="registration-cancelled">Your registration has been cancelled.</p>
+        ) : registrationState === 'success' || registrationState === 'cancelling' ? (
+          <div>
+            <p className="registration-success">You're registered! Check your email for details.</p>
+            <button
+              type="button"
+              className="registration-cancel-button"
+              onClick={handleCancel}
+              disabled={registrationState === 'cancelling'}
+            >
+              {registrationState === 'cancelling' ? 'Cancelling…' : 'Cancel Registration'}
+            </button>
+            {errorMessage && <p className="registration-error">{errorMessage}</p>}
+          </div>
         ) : registrationState === 'waitlisted' ? (
           <p className="registration-waitlisted">
             You're on the waitlist (position {waitlistPosition}). We'll notify you if a spot opens

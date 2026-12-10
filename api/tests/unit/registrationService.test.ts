@@ -1,4 +1,4 @@
-import { registerForSession } from '../../src/services/registrationService'
+import { registerForSession, cancelRegistration } from '../../src/services/registrationService'
 import prisma from '../../src/lib/prisma'
 
 jest.mock('../../src/lib/prisma', () => ({
@@ -8,6 +8,8 @@ jest.mock('../../src/lib/prisma', () => ({
     registration: {
       create: jest.fn(),
       count: jest.fn(),
+      findUnique: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
     },
     trainingSession: {
       findUnique: jest.fn(),
@@ -19,6 +21,8 @@ jest.mock('../../src/lib/prisma', () => ({
 const mockExecuteRaw = prisma.$executeRaw as unknown as jest.Mock
 const mockRegistrationCreate = prisma.registration.create as jest.Mock
 const mockRegistrationCount = prisma.registration.count as jest.Mock
+const mockRegistrationFindUnique = prisma.registration.findUnique as jest.Mock
+const mockRegistrationFindUniqueOrThrow = prisma.registration.findUniqueOrThrow as jest.Mock
 const mockFindUnique = prisma.trainingSession.findUnique as jest.Mock
 const mockFindUniqueOrThrow = prisma.trainingSession.findUniqueOrThrow as jest.Mock
 
@@ -121,5 +125,54 @@ describe('registerForSession', () => {
       registration: waitlistedRegistration,
       position: 2,
     })
+  })
+})
+
+describe('cancelRegistration', () => {
+  it('cancels a confirmed registration and decrements the session count', async () => {
+    mockExecuteRaw.mockResolvedValue(1)
+    const cancelledRegistration = { ...mockRegistration, status: 'cancelled' }
+    mockRegistrationFindUniqueOrThrow.mockResolvedValue(cancelledRegistration)
+
+    const result = await cancelRegistration(1, 1)
+
+    expect(result).toEqual({ status: 'cancelled', registration: cancelledRegistration })
+    expect(mockExecuteRaw).toHaveBeenCalledTimes(2)
+  })
+
+  it('returns not_found when the registration does not exist', async () => {
+    mockExecuteRaw.mockResolvedValue(0)
+    mockRegistrationFindUnique.mockResolvedValue(null)
+
+    const result = await cancelRegistration(1, 999)
+
+    expect(result).toEqual({ status: 'not_found' })
+  })
+
+  it('returns not_found when the registration belongs to a different session', async () => {
+    mockExecuteRaw.mockResolvedValue(0)
+    mockRegistrationFindUnique.mockResolvedValue({ ...mockRegistration, trainingSessionId: 2 })
+
+    const result = await cancelRegistration(1, 1)
+
+    expect(result).toEqual({ status: 'not_found' })
+  })
+
+  it('returns not_cancellable when the registration is already cancelled', async () => {
+    mockExecuteRaw.mockResolvedValue(0)
+    mockRegistrationFindUnique.mockResolvedValue({ ...mockRegistration, status: 'cancelled' })
+
+    const result = await cancelRegistration(1, 1)
+
+    expect(result).toEqual({ status: 'not_cancellable' })
+  })
+
+  it('returns not_cancellable when the registration is waitlisted', async () => {
+    mockExecuteRaw.mockResolvedValue(0)
+    mockRegistrationFindUnique.mockResolvedValue({ ...mockRegistration, status: 'waitlisted' })
+
+    const result = await cancelRegistration(1, 1)
+
+    expect(result).toEqual({ status: 'not_cancellable' })
   })
 })

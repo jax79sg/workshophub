@@ -1,7 +1,7 @@
 import { Router, IRouter, Request, Response } from 'express'
 import prisma from '../lib/prisma'
 import { getAllSessions, getSessionById } from '../services/trainingSessionService'
-import { registerForSession } from '../services/registrationService'
+import { registerForSession, cancelRegistration } from '../services/registrationService'
 
 const router: IRouter = Router()
 
@@ -85,6 +85,34 @@ router.post('/:id/registrations', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Error registering for training session:', error)
     res.status(500).json({ error: 'Failed to register for training session' })
+  }
+})
+
+router.delete('/:id/registrations/:registrationId', async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id, 10)
+    const registrationId = parseInt(req.params.registrationId, 10)
+    if (isNaN(id) || isNaN(registrationId)) {
+      res.status(400).json({ error: 'Invalid session or registration ID' })
+      return
+    }
+
+    const result = await cancelRegistration(id, registrationId)
+
+    switch (result.status) {
+      case 'not_found':
+        res.status(404).json({ error: 'Registration not found' })
+        return
+      case 'not_cancellable':
+        res.status(409).json({ error: 'Registration is already cancelled or not confirmed' })
+        return
+      case 'cancelled':
+        res.status(200).json({ status: 'cancelled', registration: result.registration })
+        return
+    }
+  } catch (error) {
+    console.error('Error cancelling registration:', error)
+    res.status(500).json({ error: 'Failed to cancel registration' })
   }
 })
 
