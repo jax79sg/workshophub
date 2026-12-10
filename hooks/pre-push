@@ -16,6 +16,12 @@ pnpm run lint
 echo "▶ Format check"
 pnpm run format-check
 
+echo "▶ REASONS-Canvas lint"
+bash scripts/reasons-lint.sh
+
+echo "▶ Branch name check"
+bash scripts/branch-name-check.sh
+
 echo "▶ Trivy security scan"
 if command -v trivy &>/dev/null; then
   trivy fs . --severity HIGH,CRITICAL --exit-code 1 --quiet

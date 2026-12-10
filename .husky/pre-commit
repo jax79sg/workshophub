@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Pre-commit hook: fast, local sensors only (REASONS-Canvas lint + branch
+# naming). Heavier checks (tests, lint, format, security) run on pre-push —
+# see hooks/pre-push.
+
+set -e
+
+echo "Running pre-commit checks..."
+
+echo "▶ REASONS-Canvas lint"
+make reasons-lint
+
+echo "▶ Branch name check"
+make branch-name-check
+
+echo "All pre-commit checks passed."
