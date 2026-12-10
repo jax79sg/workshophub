@@ -13,17 +13,30 @@ datasource db {
 }
 
 model TrainingSession {
-  id           Int      @id @default(autoincrement())
-  title        String
-  description  String
-  date         DateTime
-  capacity     Int
-  registered   Int      @default(0)
-  location     String
-  deliveryMode String
-  status       String   @default("active")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            Int            @id @default(autoincrement())
+  title         String
+  description   String
+  date          DateTime
+  capacity      Int
+  registered    Int            @default(0)
+  location      String
+  deliveryMode  String
+  status        String         @default("active")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  registrations Registration[]
 
   @@map("training_sessions")
+}
+
+model Registration {
+  id                Int             @id @default(autoincrement())
+  trainingSessionId Int
+  trainingSession   TrainingSession @relation(fields: [trainingSessionId], references: [id])
+  name              String
+  email             String
+  status            String          @default("confirmed")
+  createdAt         DateTime        @default(now())
+
+  @@map("registrations")
 }

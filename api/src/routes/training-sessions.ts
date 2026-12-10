@@ -1,6 +1,7 @@
 import { Router, IRouter, Request, Response } from 'express'
 import prisma from '../lib/prisma'
 import { getAllSessions, getSessionById } from '../services/trainingSessionService'
+import { registerForSession } from '../services/registrationService'
 
 const router: IRouter = Router()
 
@@ -47,6 +48,43 @@ router.get('/:id', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Error fetching training session:', error)
     res.status(500).json({ error: 'Failed to fetch training session' })
+  }
+})
+
+router.post('/:id/registrations', async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id, 10)
+    if (isNaN(id)) {
+      res.status(400).json({ error: 'Invalid session ID' })
+      return
+    }
+
+    const { name, email } = (req.body ?? {}) as { name?: string; email?: string }
+    if (!name || !email) {
+      res.status(400).json({ error: 'name and email are required' })
+      return
+    }
+
+    const result = await registerForSession(id, name, email)
+
+    switch (result.status) {
+      case 'not_found':
+        res.status(404).json({ error: 'Training session not found' })
+        return
+      case 'waitlisted':
+        res.status(202).json({
+          status: 'waitlisted',
+          position: result.position,
+          registration: result.registration,
+        })
+        return
+      case 'created':
+        res.status(201).json({ registration: result.registration, session: result.session })
+        return
+    }
+  } catch (error) {
+    console.error('Error registering for training session:', error)
+    res.status(500).json({ error: 'Failed to register for training session' })
   }
 })
 

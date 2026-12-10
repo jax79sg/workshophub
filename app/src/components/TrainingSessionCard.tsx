@@ -1,8 +1,11 @@
+import { FormEvent, useState } from 'react'
 import type { TrainingSession } from '../types'
+import { API_BASE } from '../lib/api'
 import './TrainingSessionCard.css'
 
 interface Props {
   session: TrainingSession
+  onRegistered: (sessionId: number) => void
 }
 
 function formatDate(dateStr: string): string {
@@ -30,9 +33,53 @@ function deliveryModeLabel(mode: string): string {
   return labels[mode] ?? mode
 }
 
-function TrainingSessionCard({ session }: Props) {
+type RegistrationState = 'idle' | 'submitting' | 'success' | 'waitlisted' | 'error'
+
+function TrainingSessionCard({ session, onRegistered }: Props) {
   const spotsLeft = session.capacity - session.registered
   const isFull = spotsLeft <= 0
+
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [registrationState, setRegistrationState] = useState<RegistrationState>('idle')
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [waitlistPosition, setWaitlistPosition] = useState<number | null>(null)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setRegistrationState('submitting')
+    setErrorMessage(null)
+
+    try {
+      const response = await fetch(
+        `${API_BASE}/api/training-sessions/${session.id}/registrations`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email }),
+        }
+      )
+      const body = await response.json()
+
+      if (!response.ok) {
+        setRegistrationState('error')
+        setErrorMessage(body.error ?? 'Registration failed.')
+        return
+      }
+
+      if (body.status === 'waitlisted') {
+        setRegistrationState('waitlisted')
+        setWaitlistPosition(body.position)
+        return
+      }
+
+      setRegistrationState('success')
+      onRegistered(session.id)
+    } catch {
+      setRegistrationState('error')
+      setErrorMessage('Registration failed. Please try again.')
+    }
+  }
 
   return (
     <article className={`session-card ${isFull ? 'session-card--full' : ''}`}>
@@ -71,6 +118,46 @@ function TrainingSessionCard({ session }: Props) {
             )}
           </span>
         </div>
+      </div>
+
+      <div className="session-card__registration">
+        {registrationState === 'success' ? (
+          <p className="registration-success">You're registered! Check your email for details.</p>
+        ) : registrationState === 'waitlisted' ? (
+          <p className="registration-waitlisted">
+            You're on the waitlist (position {waitlistPosition}). We'll notify you if a spot opens
+            up.
+          </p>
+        ) : (
+          <form className="registration-form" onSubmit={handleSubmit}>
+            <input
+              type="text"
+              placeholder="Your name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
+            <input
+              type="email"
+              placeholder="Your email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+            <button type="submit" disabled={registrationState === 'submitting'}>
+              {registrationState === 'submitting'
+                ? isFull
+                  ? 'Joining…'
+                  : 'Registering…'
+                : isFull
+                  ? 'Join Waitlist'
+                  : 'Register'}
+            </button>
+            {registrationState === 'error' && errorMessage && (
+              <p className="registration-error">{errorMessage}</p>
+            )}
+          </form>
+        )}
       </div>
     </article>
   )
