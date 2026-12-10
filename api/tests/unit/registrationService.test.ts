@@ -1,4 +1,8 @@
-import { registerForSession, cancelRegistration } from '../../src/services/registrationService'
+import {
+  registerForSession,
+  cancelRegistration,
+  getRegistrationsForSession,
+} from '../../src/services/registrationService'
 import prisma from '../../src/lib/prisma'
 
 jest.mock('../../src/lib/prisma', () => ({
@@ -10,6 +14,7 @@ jest.mock('../../src/lib/prisma', () => ({
       count: jest.fn(),
       findUnique: jest.fn(),
       findUniqueOrThrow: jest.fn(),
+      findMany: jest.fn(),
     },
     trainingSession: {
       findUnique: jest.fn(),
@@ -23,6 +28,7 @@ const mockRegistrationCreate = prisma.registration.create as jest.Mock
 const mockRegistrationCount = prisma.registration.count as jest.Mock
 const mockRegistrationFindUnique = prisma.registration.findUnique as jest.Mock
 const mockRegistrationFindUniqueOrThrow = prisma.registration.findUniqueOrThrow as jest.Mock
+const mockRegistrationFindMany = prisma.registration.findMany as jest.Mock
 const mockFindUnique = prisma.trainingSession.findUnique as jest.Mock
 const mockFindUniqueOrThrow = prisma.trainingSession.findUniqueOrThrow as jest.Mock
 
@@ -174,5 +180,41 @@ describe('cancelRegistration', () => {
     const result = await cancelRegistration(1, 1)
 
     expect(result).toEqual({ status: 'not_cancellable' })
+  })
+})
+
+describe('getRegistrationsForSession', () => {
+  it('returns registrations partitioned into confirmed and waitlisted arrays', async () => {
+    const confirmedRegistration = { ...mockRegistration, id: 1, status: 'confirmed' }
+    const waitlistedRegistration = { ...mockRegistration, id: 2, status: 'waitlisted' }
+    mockRegistrationFindMany.mockResolvedValue([confirmedRegistration, waitlistedRegistration])
+
+    const result = await getRegistrationsForSession(1)
+
+    expect(result).toEqual({
+      confirmed: [confirmedRegistration],
+      waitlisted: [waitlistedRegistration],
+    })
+    expect(mockRegistrationFindMany).toHaveBeenCalledWith({
+      where: { trainingSessionId: 1, status: { in: ['confirmed', 'waitlisted'] } },
+      orderBy: { createdAt: 'asc' },
+    })
+  })
+
+  it('excludes cancelled registrations from both arrays', async () => {
+    const confirmedRegistration = { ...mockRegistration, id: 1, status: 'confirmed' }
+    mockRegistrationFindMany.mockResolvedValue([confirmedRegistration])
+
+    const result = await getRegistrationsForSession(1)
+
+    expect(result).toEqual({ confirmed: [confirmedRegistration], waitlisted: [] })
+  })
+
+  it('returns empty arrays for a session with no non-cancelled registrations', async () => {
+    mockRegistrationFindMany.mockResolvedValue([])
+
+    const result = await getRegistrationsForSession(1)
+
+    expect(result).toEqual({ confirmed: [], waitlisted: [] })
   })
 })

@@ -1,28 +1,14 @@
 import { FormEvent, useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { TrainingSession } from '../types'
 import { API_BASE } from '../lib/api'
+import { formatDate, formatTime } from '../lib/formatDate'
 import './TrainingSessionCard.css'
 
 interface Props {
   session: TrainingSession
   onRegistered: (sessionId: number) => void
   onCancelled: (sessionId: number) => void
-}
-
-function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('en-SG', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
-}
-
-function formatTime(dateStr: string): string {
-  return new Date(dateStr).toLocaleTimeString('en-SG', {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
 }
 
 function deliveryModeLabel(mode: string): string {
@@ -130,7 +116,11 @@ function TrainingSessionCard({ session, onRegistered, onCancelled }: Props) {
         {isFull && <span className="session-badge session-badge--full">Full</span>}
       </div>
 
-      <h3 className="session-card__title">{session.title}</h3>
+      <h3 className="session-card__title">
+        <Link to={`/sessions/${session.id}`} className="session-card__title-link">
+          {session.title}
+        </Link>
+      </h3>
       <p className="session-card__description">{session.description}</p>
 
       <div className="session-card__meta">

@@ -1,7 +1,11 @@
 import { Router, IRouter, Request, Response } from 'express'
 import prisma from '../lib/prisma'
 import { getAllSessions, getSessionById } from '../services/trainingSessionService'
-import { registerForSession, cancelRegistration } from '../services/registrationService'
+import {
+  registerForSession,
+  cancelRegistration,
+  getRegistrationsForSession,
+} from '../services/registrationService'
 
 const router: IRouter = Router()
 
@@ -48,6 +52,28 @@ router.get('/:id', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Error fetching training session:', error)
     res.status(500).json({ error: 'Failed to fetch training session' })
+  }
+})
+
+router.get('/:id/registrations', async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id, 10)
+    if (isNaN(id)) {
+      res.status(400).json({ error: 'Invalid session ID' })
+      return
+    }
+
+    const session = await getSessionById(id)
+    if (!session) {
+      res.status(404).json({ error: 'Training session not found' })
+      return
+    }
+
+    const registrations = await getRegistrationsForSession(id)
+    res.json(registrations)
+  } catch (error) {
+    console.error('Error fetching registrations for training session:', error)
+    res.status(500).json({ error: 'Failed to fetch registrations for training session' })
   }
 })
 

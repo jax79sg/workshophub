@@ -61,6 +61,15 @@
   margin: 0;
 }
 
+.session-card__title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.session-card__title-link:hover {
+  text-decoration: underline;
+}
+
 .session-card__description {
   font-size: 0.88rem;
   color: var(--color-text-muted);

@@ -173,3 +173,71 @@ describe('DELETE /api/training-sessions/:id/registrations/:registrationId', () =
     expect(response.body.error).toBeDefined()
   })
 })
+
+describe('GET /api/training-sessions/:id/registrations', () => {
+  it('returns 200 with correctly grouped confirmed and waitlisted arrays', async () => {
+    const session = await createSession(1)
+
+    const confirmedResponse = await request(app)
+      .post(`/api/training-sessions/${session.id}/registrations`)
+      .send({ name: 'Jane Doe', email: 'jane@example.com' })
+    expect(confirmedResponse.status).toBe(201)
+
+    const waitlistedResponse = await request(app)
+      .post(`/api/training-sessions/${session.id}/registrations`)
+      .send({ name: 'John Smith', email: 'john@example.com' })
+    expect(waitlistedResponse.status).toBe(202)
+
+    const response = await request(app).get(`/api/training-sessions/${session.id}/registrations`)
+
+    expect(response.status).toBe(200)
+    expect(response.body.confirmed).toHaveLength(1)
+    expect(response.body.confirmed[0]).toMatchObject({ name: 'Jane Doe', status: 'confirmed' })
+    expect(response.body.waitlisted).toHaveLength(1)
+    expect(response.body.waitlisted[0]).toMatchObject({ name: 'John Smith', status: 'waitlisted' })
+  })
+
+  it('does not include a cancelled registration in either array', async () => {
+    const session = await createSession(5)
+
+    const created = await request(app)
+      .post(`/api/training-sessions/${session.id}/registrations`)
+      .send({ name: 'Jane Doe', email: 'jane@example.com' })
+    const registrationId = created.body.registration.id
+
+    await request(app).delete(
+      `/api/training-sessions/${session.id}/registrations/${registrationId}`
+    )
+
+    const response = await request(app).get(`/api/training-sessions/${session.id}/registrations`)
+
+    expect(response.status).toBe(200)
+    expect(response.body.confirmed).toHaveLength(0)
+    expect(response.body.waitlisted).toHaveLength(0)
+  })
+
+  it('returns 404 for a nonexistent session', async () => {
+    const response = await request(app).get('/api/training-sessions/999999/registrations')
+
+    expect(response.status).toBe(404)
+    expect(response.body.error).toBeDefined()
+  })
+
+  it('returns 200 with both arrays empty for a session with only cancelled registrations', async () => {
+    const session = await createSession(5)
+
+    const created = await request(app)
+      .post(`/api/training-sessions/${session.id}/registrations`)
+      .send({ name: 'Jane Doe', email: 'jane@example.com' })
+    const registrationId = created.body.registration.id
+
+    await request(app).delete(
+      `/api/training-sessions/${session.id}/registrations/${registrationId}`
+    )
+
+    const response = await request(app).get(`/api/training-sessions/${session.id}/registrations`)
+
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({ confirmed: [], waitlisted: [] })
+  })
+})

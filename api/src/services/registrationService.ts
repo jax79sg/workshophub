@@ -11,6 +11,11 @@ export type CancelResult =
   | { status: 'not_found' }
   | { status: 'not_cancellable' }
 
+export type RegistrationsForSession = {
+  confirmed: Registration[]
+  waitlisted: Registration[]
+}
+
 export async function registerForSession(
   sessionId: number,
   name: string,
@@ -78,4 +83,18 @@ export async function cancelRegistration(
   })
 
   return { status: 'cancelled', registration }
+}
+
+export async function getRegistrationsForSession(
+  sessionId: number
+): Promise<RegistrationsForSession> {
+  const registrations = await prisma.registration.findMany({
+    where: { trainingSessionId: sessionId, status: { in: ['confirmed', 'waitlisted'] } },
+    orderBy: { createdAt: 'asc' },
+  })
+
+  const confirmed = registrations.filter((registration) => registration.status === 'confirmed')
+  const waitlisted = registrations.filter((registration) => registration.status === 'waitlisted')
+
+  return { confirmed, waitlisted }
 }
